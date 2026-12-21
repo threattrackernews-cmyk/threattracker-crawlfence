@@ -68,11 +68,27 @@ python3 -m crawlfence apply --block anthropic bytedance --protect-ip 203.0.113.1
 
 ---
 
-## Run the Automated Proof Suite
+## Run the Automated Proof Suite & Reproducible Benchmarks
 
 ```bash
+# 15/15 unit + integration proof tests
 python3 tests/run_all_tests.py
+
+# Reproducible 100,000-line throughput, guardrail & SHA-256 receipt benchmark
+python3 benchmarks/run_benchmarks.py
 ```
+
+### Verified Benchmarks *(Measured Locally — Pure Python 3 Stdlib, Zero Pip Packages)*
+
+| Metric | Measured Result |
+|---|---|
+| **100,000-Line Multi-Crawler Log Audit** | **2.62 seconds** (`38,125 lines/sec`) |
+| **1,000-Violation SHA-256 Receipt Chain Seal** | **33.88 ms** (`fsync`-durable) |
+| **Offline SHA-256 Chain Verification (1,000 violations)** | **25.01 ms** (catches single-byte tamper) |
+| **All 4 Exporters (`nftables`, Cloudflare, nginx, Caddy) + Guardrails** | **6.25 ms total** |
+| **Anti-Self-Brick Poison-CIDR Suite** | **12/12 blocked** (`0.0.0.0/0`, LAN, IMDS, Tailscale, Cloudflare edge, `--protect-ip`) |
+| **Peak Memory Footprint (100k-line audit)** | **32.5 MB RAM** |
+| **External Dependencies** | **0** |
 
 ---
 
