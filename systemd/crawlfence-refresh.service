@@ -1,0 +1,15 @@
+[Unit]
+Description=ThreatTracker CrawlFence — Automated AI Crawler Perimeter Refresh (Safe Dry-Run Default)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/threattracker-crawlfence
+# Safe by default: runs dry-run validation. Replace with `--execute` only after verifying your --protect-ip.
+ExecStart=/usr/bin/python3 -m crawlfence apply --block all-ai-training --refresh-online
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

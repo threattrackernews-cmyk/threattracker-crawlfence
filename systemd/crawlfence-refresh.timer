@@ -1,0 +1,10 @@
+[Unit]
+Description=ThreatTracker CrawlFence — Weekly AI Crawler Feed Refresh Timer
+
+[Timer]
+OnCalendar=Sun *-*-* 03:00:00
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
