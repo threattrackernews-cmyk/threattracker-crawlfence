@@ -1,0 +1,80 @@
+name: Nightly Proof, Benchmark & Threat-Intel Feed Autopilot
+
+on:
+  schedule:
+    # Runs nightly at 03:15 UTC (09:15 PM CST) — $0/month on public repos
+    - cron: "15 3 * * *"
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout ThreatTracker CrawlFence
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 1. Run Automated Proof Test Suite (15/15 Required)
+        run: python3 tests/run_all_tests.py
+
+      - name: 2. Run Reproducible 100k-Line Benchmark Suite
+        run: |
+          python3 benchmarks/run_benchmarks.py | tee bench_results.json
+          python3 - <<'PY'
+          import json, os
+          data = json.load(open("bench_results.json"))
+          lines = [
+              "## ThreatTracker CrawlFence — Nightly Autopilot Report",
+              "",
+              "| Metric | Measured Result |",
+              "|---|---:|",
+              f"| Log Lines Audited | `{data['log_lines_scanned']:,}` |",
+              f"| Audit Throughput | **`{data['audit_lines_per_sec']:,} lines/sec`** (`{data['audit_seconds']}s`) |",
+              f"| SHA-256 Receipt Seal (1,000 violations) | `{data['receipt_seal_ms']} ms` |",
+              f"| Offline SHA-256 Verify (1,000 violations) | `{data['receipt_verify_ms']} ms` |",
+              f"| Anti-Self-Brick Guardrails Blocked | **`{data['guardrails_blocked_count']}/{data['guardrails_total_poison_tested']}`** |",
+              f"| All 4 Exporters Total Latency | `{data['all_4_exporters_total_ms']} ms` |",
+              f"| Peak Memory Footprint | `{data['peak_rss_mb']} MB` |",
+              f"| Third-Party Pip Dependencies | `{data['third_party_dependencies']}` |",
+          ]
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a", encoding="utf-8") as fh:
+                  fh.write("\n".join(lines) + "\n")
+          PY
+
+      - name: 3. Refresh Official AI Crawler Feeds & Validate All 4 Exporters
+        run: |
+          mkdir -p nightly_artifacts
+          python3 -m crawlfence export --target cloudflare --block all-ai-training --mode 402 --refresh-online -o nightly_artifacts/cloudflare_waf_402.json
+          python3 -m crawlfence export --target nftables   --block all-ai-training --refresh-online -o nightly_artifacts/crawlfence.nft
+          python3 -m crawlfence export --target nginx      --block all-ai-training --mode 402 --refresh-online -o nightly_artifacts/crawlfence.nginx.conf
+          python3 -m crawlfence export --target caddy      --block all-ai-training --mode 402 --refresh-online -o nightly_artifacts/crawlfence.caddy
+          python3 -m crawlfence apply --block all-ai-training --refresh-online
+          cp bench_results.json nightly_artifacts/bench_results.json
+
+      - name: 4. Brand & Privacy Hygiene Gate
+        run: |
+          if grep -rniE "Oberlin|ThreatTracker Labs LLC" README.md LICENSE crawlfence/ docs/*.md tests/ benchmarks/; then
+            echo "::error::Forbidden brand/location string detected!"
+            exit 1
+          fi
+          echo "Hygiene gate PASS."
+
+      - name: 5. Archive Nightly Rules & Benchmark Artifact (14-day retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: crawlfence-nightly-artifacts
+          path: nightly_artifacts/
+          retention-days: 14
