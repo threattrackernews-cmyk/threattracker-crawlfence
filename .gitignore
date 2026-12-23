@@ -11,3 +11,4 @@ venv/
 *.evidence.json
 *.log
 .DS_Store
+deploy/
